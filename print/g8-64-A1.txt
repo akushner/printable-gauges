@@ -1,0 +1,9 @@
+Bambu Lab A1 0.4 nozzle, bed 256 x 256 mm, 0.20mm Standard @BBL A1, one filament per plate
+    plate                bed   time  plastic  parts
+1   Black, 1 of 2        40%   2h12     68 g  bar pin_black pin_black (2) pin_black (3) pin_black (4) pin_black (5) pin_black (6) pin_black (7) pin_black (8) pin_black (9) pin_black (10) pin_black (11) pin_black (12) pin_black (13) pin_black (14) pin_black (15) pin_black (16) pin_black (17) pin_black (18) pin_black (19) pin_black (20) pin_black (21) pin_black (22) pin_black (23) pin_black (24) pin_black (25)
+2   Black, 2 of 2        28%   1h01     29 g  pin_black (26) pin_black (27) pin_black (28) pin_black (29) pin_black (30) pin_black (31) pin_black (32) pin_black (33) pin_black (34) pin_black (35) pin_black (36) pin_black (37) pin_black (38) pin_black (39) pin_black (40) pin_black (41) pin_black (42) pin_black (43) pin_black (44) pin_black (45) pin_black (46) pin_black (47) pin_black (48)
+3   Light grey, 1 of 2   83%   2h28    130 g  board
+4   Light grey, 2 of 2   10%   1h27     43 g  frame
+5   Red                  10%   0h25     10 g  pin_red pin_red (2) pin_red (3) pin_red (4) pin_red (5) pin_red (6) pin_red (7) pin_red (8)
+6   Blue                 10%   0h25     10 g  pin_blue pin_blue (2) pin_blue (3) pin_blue (4) pin_blue (5) pin_blue (6) pin_blue (7) pin_blue (8)
+    all 6                      8h00    290 g  

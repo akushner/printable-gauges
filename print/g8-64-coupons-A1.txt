@@ -1,0 +1,5 @@
+Bambu Lab A1 0.4 nozzle, bed 256 x 256 mm, 0.20mm Standard @BBL A1, one filament per plate
+    plate                  bed   time  plastic  parts
+1   Fit test, Black         5%   0h20      6 g  test_pin test_pin (2) test_pin (3) scale_coupon
+2   Fit test, Light grey    1%   0h17      4 g  fit_coupon
+    all 2                        0h37     10 g  

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+
+# What the scripts write as they work: SolidCraft command scripts, results, assemblies, rigs, plate manifests
+scripts/build/
+
+# SolidCraft backups, and the lock files it makes while a design is open
+*.solidcraft.bak
+*.bak
+**/.~*.lock
+
+# Slicer files, but not the print projects in print/
+*.3mf
+!print/*.3mf
+*.gcode
+*.bgcode
+
+.DS_Store
