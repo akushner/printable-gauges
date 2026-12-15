@@ -67,6 +67,13 @@ Clamp the profile, drop the frame into the board's pocket, and photograph from a
 - Its value is the travel in mm from rest, read where the tip point meets the grid. At rest a pin is pushed fully back against the keeper rod, and its tip sits on the grid's 0 line, 9.6 mm in front of the frame.
 - Each pin can be read at its tip (upper grid) or its tail (lower grid), and the two readings must agree.
 - To read it with a script: `/opt/homebrew/bin/python3 scripts/read_gauge.py photo.jpg` (a v3 gauge: `--ruler`, with the lock bar's markers in view; no board or label needed).
+- To get the curve for designing something else: `scripts/profile_to_part.py photo.jpg --name NAME --note "where"`. It picks the reader from the targets it sees and writes the curve as CSV, JSON, SVG and DXF, a picture of it on a 10 mm grid, and `NAME_fit_template.stl`, a 4 mm plate whose edge is the curve, to print and test against the surface. x runs across the gauge from the scale's 0; y is the surface's height towards the gauge. On slopes it corrects for the flat pin tips (at most 0.9 mm). On rendered photos of the pipe, moulding and U-notch shapes the curve's shape came out within 0.05 to 0.25 mm on average, 0.9 mm at worst.
+
+### Phone kit
+
+For reading a photo with an AI assistant on a phone (or anywhere with a Python sandbox): tell it to read [`phone-kit/INSTRUCTIONS.md`](phone-kit/INSTRUCTIONS.md). It gets `phone-kit/printable-gauges-phone-kit.zip` (the reader, `profile_to_part.py` and the gauges' data files, 35 kB), checks the photo, reads it, shows the curve for an OK, and then designs from it. The instructions carry a worked example: a phone cradle that sits on a car's steering column cover. `scripts/make_phone_kit.py` remakes the zip from the repository's files (`build.sh` runs it).
+
+Send the photo as the original file (share it to Files or a cloud drive, then attach it): messaging apps shrink photos and strip the EXIF the reader uses. iPhones save HEIC by default, which a sandbox may not open; Settings > Camera > Formats > Most Compatible gives JPEGs.
 
 ## Trying shapes in SolidCraft
 
@@ -137,6 +144,8 @@ scripts/       the generators: everything else is made from these
                    generate.py, renderer and reader
   ruler_test.py    scores read_gauge.py --ruler (v3, no label) on rendered photos with known values (--lanes 16: G2-16 v3)
   print_v3.py      Bambu Studio project for a v3 gauge's multi-colour parts (pins with bands, bar with markers)
+  profile_to_part.py  photo (or reading) -> the curve as CSV/JSON/SVG/DXF/PNG and a test-fit plate STL
+  make_phone_kit.py   packs phone-kit/printable-gauges-phone-kit.zip
 solidcraft/    the parts as SolidCraft designs, with their parameters (g8-64_*, g2-16_*: v1; g8-64-v3_*, g2-16-v3_*: v3),
                and the assemblies (<gauge>_assembly.solidcraft)
 stl/           print-ready STLs, laid on their print faces; multi-colour parts one STL per colour, as modelled
@@ -145,6 +154,7 @@ print/         Bambu A1 projects (.3mf) with their plate drawings (.svg) and tim
   paper/         the printable graph-paper labels (PDF, SVG) and their target data (JSON); g2-16-v1_board.json is
                  the first-print G2-16 (5 mm pins, no fins), so read_gauge.py can read photos of it
 docs/          design notes (design.html, v1), overview drawings, research
+phone-kit/     INSTRUCTIONS.md for an AI assistant with a Python sandbox, and the kit zip it uses
 snapshots/     renders of the assembly and parts (render.sh)
 scripts/build/ scratch (not in git): CLI scripts and results, rig/ for rig.py's rigs and their parts, plates/ for the manifests
 ```

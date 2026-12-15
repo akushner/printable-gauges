@@ -82,7 +82,18 @@ def focal35_from_exif(path):
 def load_photo(path):
     if path.suffix.lower() in (".heic", ".heif"):
         out = pathlib.Path(tempfile.mkdtemp()) / (path.stem + ".jpg")
-        subprocess.run(["sips", "-s", "format", "jpeg", str(path), "--out", str(out)], check=True, capture_output=True)
+        try:                                   # macOS converts it; elsewhere pillow-heif may, keeping the EXIF
+            subprocess.run(["sips", "-s", "format", "jpeg", str(path), "--out", str(out)], check=True, capture_output=True)
+        except (OSError, subprocess.CalledProcessError):
+            try:
+                import pillow_heif
+                from PIL import Image
+                pillow_heif.register_heif_opener()
+                im = Image.open(path)
+                im.save(out, "JPEG", quality=95, exif=im.info.get("exif", b""))
+            except ImportError:
+                sys.exit(f"{path.name} is HEIC, which this computer cannot open: send the photo as a JPEG "
+                         "(iPhone: Settings > Camera > Formats > Most Compatible)")
         path = out
     img = cv2.imread(str(path))            # applies the EXIF orientation
     if img is None:

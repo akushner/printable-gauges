@@ -16,6 +16,7 @@ python3 make_svg.py --lanes 16
 python3 make_svg.py --v3
 python3 make_svg.py --v3 --lanes 16
 ./render.sh
+python3 make_phone_kit.py
 /opt/homebrew/bin/python3 rig.py --v3 --assembly              # v3 assemblies (jointed pins), with their pictures
 /opt/homebrew/bin/python3 rig.py --v3 --lanes 16 --assembly
 if [ "$1" != "--no-print" ]; then
