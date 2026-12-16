@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 600" width="1680" font-family="Helvetica, Arial, sans-serif">
-<!-- made from e4fc05b7d2e5fae569c4 -->
+<!-- made from d4cc77bb6786cb953108 -->
 <rect width="840" height="600" fill="#ffffff"/>
 <text x="12" y="16" font-size="9" font-weight="bold" fill="#222">1  Black, 1 of 2</text>
 <text x="12" y="25" font-size="6.5" fill="#555">Black, 2h12, 68 g</text>
@@ -145,7 +145,7 @@
 </g>
 <text x="699" y="181" font-size="5.5" text-anchor="middle" fill="#222222">board</text>
 <text x="12" y="316" font-size="9" font-weight="bold" fill="#222">4  Light grey, 2 of 2</text>
-<text x="12" y="325" font-size="6.5" fill="#555">Light grey, 1h27, 43 g</text>
+<text x="12" y="325" font-size="6.5" fill="#555">Light grey, 1h28, 43 g</text>
 <g transform="translate(12 586) scale(1 -1)" shape-rendering="crispEdges">
 <rect width="256" height="256" fill="#f3f2ee" stroke="#8a8a86" stroke-width="0.8"/>
 <rect x="226" y="224" width="30" height="32" fill="#d9d6cc"/>

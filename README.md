@@ -9,7 +9,7 @@ A 3D-printed, 8-inch contour gauge whose captured profile can be read from a pho
 - **Pins:** 64 pins at 1/8 in pitch slide in comb slots. Every inch pin is red and every half-inch pin is blue.
   - A keeper rod (a straight piece of 1.75 mm filament) runs through a slot in every pin, so the pins can't fall out. The two carriage bolts hold the rod in.
   - Each pin rises to a 12 mm fin at its tip, to push against the work and to grip.
-- **Clamp:** a T-section lock bar presses the pins through a rubber strip. It is pulled down by two carriage bolts and wingnuts, and its top is engraved with an inch and cm scale.
+- **Clamp:** a T-section lock bar presses the pins through a rubber strip. It is pulled down by two carriage bolts and wingnuts, and its top is engraved with an inch and cm scale. A peg under its 0 end drops into a hole in that end of the frame only, so it goes on one way round: the scale's 0 over lane 1.
 - **Reading:** the frame drops into a printed board under a paper label that carries the reading grid.
   - Each pin's tip point and tail chisel sit on the paper, so a photo from above has no parallax error.
   - Four ArUco corner targets let software flatten the photo.
@@ -34,11 +34,12 @@ Already printed the first G2-16 (before the keeper rod)? `print/g2-16-reprint-A1
 
 `print/g8-64-ams-A1.3mf` (8 h 48) is the full gauge set up for the spools in the AMS: AMS slots 1–4 hold gold silk, red silk, blue eSUN PLA+ and white PLA Basic. The frame, bar and board are white and most pins are gold. Silk filament prints slower, which is why it takes longer.
 
-**v3 test (multi-colour):** `print/g2-16-v3-A1.3mf` (`scripts/print_v3.py`) has the 2-inch v3's coloured parts: 18 coded pins (16 and 2 spare) on one plate, and its lock bar with three markers on another. The frame, rod, bolts and board are the G2-16's own, so a G2-16 already built needs only these. Colours share a plate here, by choice: these parts need them.
+**v3 test (multi-colour):** `print/g2-16-v3-A1.3mf` (`scripts/print_v3.py`) is a whole 2-inch v3: 18 coded pins (16 and 2 spare) on one plate, its lock bar with three markers on another, and the frame (v1's, with the key hole) on a third. A G2-16 already built needs only the pins and the bar. No board or label is needed; add the rod, bolts, washers, wingnuts and rubber strip (see Hardware). Colours share a plate here, by choice: these parts need them.
 - Plate 1, pins: Black, Red silk, Blue PLA+ and Gold silk (the yellow bands). Load black in place of white. About 2 h 49, 38 g, with 27 colour changes (four colours in each of the pin's nine layers).
-- Plate 2, lock bar: White and Black (the markers are its first three layers). About 0 h 38.
+- Plate 2, lock bar: White and Black (the markers are its first three layers). About 0 h 39.
+- Plate 3, frame: White (any one colour). About 0 h 39. All three: 4 h 08, 69 g.
 - Bambu Studio sliced both plates, and every red, blue and yellow line on the pin plate lies in the pins' top 1 mm, where the bands are.
-- `print/g8-64-v3-A1.3mf` (`print_v3.py --lanes 64`) is the full G8-64 v3's set the same way: 68 pins on three plates, and the bar. Not printed yet.
+- `print/g8-64-v3-A1.3mf` (`print_v3.py --lanes 64`) is the full G8-64 v3 the same way: 68 pins on three plates (3 h 36, 3 h 36, 2 h 37), the bar on plate 4 (1 h 20) and the frame on plate 5 (1 h 28); 12 h 38 in all. Not printed yet.
 
 Set the values you chose in `scripts/generate.py` and run `scripts/build.sh` before steps 2 and 3. Each project has a plate drawing beside it (`.svg`).
 
@@ -58,6 +59,11 @@ Set the values you chose in `scripts/generate.py` and run `scripts/build.sh` bef
 2. Push all the pins back against a straight edge so their slots line up.
 3. Slide the rod in through the hole in the end of an ear.
 4. Fit the bolts. Their shanks keep the rod in.
+5. Lay the rubber strip on the pins in the window. Keep it inside the window: the bar's key peg sits just past its end.
+6. Put the lock bar on with the scale's 0 over lane 1: looking down with the pin tips pointing away from you, the 0 is on the left. Its peg drops into the hole at that end. Turned the other way, the peg sits on solid floor and the bar stands 2 mm proud.
+7. Washers and wingnuts on. Snug lets the pins slide; tight locks them.
+
+**A frame printed before the key (before 2026-12-16)** has no hole, and its two ends are alike, so either end can be lane 1's. Put a dab of marker on the new bar's peg, set the bar on the right way round (step 6), press it down and lift it off. Drill a 1/8 in hole 3 mm deep at the dot (a flag of tape on the bit marks the depth). The hole is 3.2 mm in from the end of the window, towards the bolt, and 2.5 mm from the channel's side nearer the pin tips. A bar without a peg still fits a frame with the hole.
 
 ## Reading a capture
 
@@ -111,17 +117,19 @@ v2 was the step towards v3: its pins are too short to show their code near full 
 
 ### v3 Ruler: no paper
 
-Each pin is its own ruler: the band at the frame tells how far out it is. The gauge locates itself in the photo by six black ArUco markers (ids 10-15 on a G8-64, three with ids 16-18 on a G2-16; 7.2 mm) inlaid 0.6 mm deep in the lock bar's top, in the strip between the inch and cm numbers, and takes the bar's white top as its colour reference. So it reads on any table, with no board or label.
+Each pin is its own ruler: the band at the frame tells how far out it is. The gauge locates itself in the photo by six black ArUco markers (ids 10-15 on a G8-64, three with ids 16-18 on a G2-16; 7.2 mm) inlaid 0.6 mm deep in the lock bar's top, in the strip between the inch and cm numbers, and takes the bar's top (white, or a light grey) as its colour reference. So it reads on any table, with no board or label.
 
 - Build: `python3 generate.py --v3` (the pins and the bar: `solidcraft/g8-64-v3_pin_coded`, `g8-64-v3_bar`), `python3 generate.py --v3 --lanes 16` (the G2-16 v3's bar; its pins are the same), and `python3 make_svg.py --v3 [--lanes 16]` (`print/paper/<gauge>-v3_board.json`, which the reader needs, and an optional label with targets 4-7). The frame and board are v1's files. The multi-colour parts get one STL per colour (`stl/g8-64-v3_pin_coded_red.stl`, ...), which `print_v3.py` puts together.
 - The pins are 115.6 mm (tail_min 20 mm), so at full travel four or more bands stay in sight behind the lock bar from a camera up to ~20 degrees in front. 48 bands. Frame, rod, bolts and board are unchanged.
 - Pins carry no lane number: every pin is the same and goes in any slot. The frame fixes which lane a pin is in, and the reader knows the lanes from the bar's markers.
 - `read_gauge.py --ruler photo.jpg`: markers -> camera; then the camera is fitted again together with where every coloured band sits on every pin (the marker strip is only 7 mm deep, which alone leaves the camera's tilt along the pins loose: ~1 mm error from the front). With no EXIF the focal length is fitted too. Writes `_ruler.csv`, `.json`, `_ruler_check.png`.
+- The first lock bar printed went on backwards (its scale's 0 beside the last lane): until 2026-12-16 the bar fitted either way round. Bars now have a key peg (see Assembly). The reader still reads both ways and keeps the one whose bands match, says so, and `profile_to_part.py` measures x from the scale's 0 as fitted.
+- Focal length: EXIF FocalLengthIn35mmFilm times DigitalZoomRatio. Some phones at 2x zoom write 24 mm and a ratio of 2; phones that already count the zoom write a ratio of 1 or none.
 - With the v3 label in the photo as well, the camera uses its targets too, the grid reader reads the same pins from their outlines, and a lane where the two disagree by more than 0.5 mm is flagged (`DISAGREE`).
-- `ruler_test.py` (and `--lanes 16`): 18 rendered photos per gauge (table, bare board, label; straight, behind, front, steep, upside down, zoomed, far, hard shadow, markers covered, no EXIF, whole travel, all out, all in). All read, with no silent errors; worst unflagged lane 0.20 mm on the G8-64 v3 and 0.45 mm on the G2-16 v3. A steep (~35 degree) front photo of the G8-64 loses two lanes behind the bar (flagged).
+- `ruler_test.py` (and `--lanes 16`): 21 rendered photos per gauge (table, bare board, label; straight, behind, front, steep, upside down, zoomed, far, hard shadow, markers covered, no EXIF, whole travel, all out, all in, the lock bar on backwards, and the first print's colours: a grey bar, grey-blue, orange-gold and a dull red). All read, with no silent errors; worst unflagged lane 0.17 mm on the G8-64 v3 and 0.30 mm on the G2-16 v3. A steep (~35 degree) front photo of the G8-64 loses two lanes behind the bar (flagged).
 - A short marker strip seen square on fits more than one camera (on a G2-16 from half a metre, 13 degrees tilted and a lane off), so the reader solves from several starting cameras and keeps the one whose markers fit best; if even that fits badly, every lane is flagged `CAMERA`.
 - Printing: multi-colour on one plate (pins: black + red, blue, yellow; bar: white + black). The pins print on their side, so the bands are a few colours in each of the pin's nine layers; the bar prints top down, so its markers are its first three layers. Print projects: see [Printing](#printing).
-- Not yet tried: real photos and real light (telling blue from black is the first thing to test on a few printed pins), and how sharp the A1 prints 1.5 mm bands and 1.2 mm marker cells.
+- First real photos (2026-12-15, the printed G2-16 v3, phone photos): the markers and every band read. They showed three things the rendered photos had missed: the lock bar on backwards (above), an orange-gold that fell just outside the yellow test (widened), and printed bands a little short of 1.5 mm with soft ends (samples within 0.3 mm of a band's end no longer count, and the value is the middle of the best-scoring run). At rest the 16 lanes read within 0.15 mm of each other, all about 0.6 mm in front of the design's rest; a profile's heights are relative, so that cancels. A flash photo of a stepped profile read too, with its 3 end lanes flagged. Not yet checked: a surface of known shape.
 
 ## Layout
 
@@ -143,7 +151,7 @@ scripts/       the generators: everything else is made from these
   pincode.py       the coded pins' colour code (band length, colours, sequence) and the v3 bar markers, shared by
                    generate.py, renderer and reader
   ruler_test.py    scores read_gauge.py --ruler (v3, no label) on rendered photos with known values (--lanes 16: G2-16 v3)
-  print_v3.py      Bambu Studio project for a v3 gauge's multi-colour parts (pins with bands, bar with markers)
+  print_v3.py      Bambu Studio project for a whole v3 gauge (pins with bands, bar with markers, frame)
   profile_to_part.py  photo (or reading) -> the curve as CSV/JSON/SVG/DXF/PNG and a test-fit plate STL
   make_phone_kit.py   packs phone-kit/printable-gauges-phone-kit.zip
 solidcraft/    the parts as SolidCraft designs, with their parameters (g8-64_*, g2-16_*: v1; g8-64-v3_*, g2-16-v3_*: v3),
@@ -197,7 +205,9 @@ The models (designs, assemblies, STLs, print projects, labels, pictures and docu
 - **2026-12-13:** added the keeper rod and the tip fins. To make room for the slot, the pins went from 5 to 7 mm tall and the frame grew 2 mm to match. The pins are 9.6 mm longer, and the board and label grew to match. The lock bar is unchanged. This version is checked in CAD but not printed yet.
 - **2026-12-14:** the keeper-rod G2-16 was printed and worked well, using a thin brass rod (diameter not measured) as the keeper.
 - **2026-12-15:** v1 G8-64 printing (gold silk pins, red silk and blue marker pins, white frame, bar and board). v2 and v3 designed and tested on rendered photos; the G2-16 v3's multi-colour parts (`print/g2-16-v3-A1.3mf`) are ready to print as the first real test of the colour code.
+- **2026-12-15 (evening):** the first real photos of the G2-16 v3 read (see [v3 Ruler](#v3-ruler-no-paper)) once the reader handled the lock bar on backwards and the real filament colours.
+- **2026-12-16:** the lock bar is keyed: a 3 mm peg under its 0 end and a hole in that end of the frame (`key_*` in `generate.py`). Rebuilt everything; assemblies show no interferences. A frame printed before this needs one 1/8 in hole (see Assembly).
 - **Still to confirm by printing:**
   - The 1 mm crown on the full-size lock bar, which should make the middle pins grip as hard as the end ones.
-  - Readings from real photos (the corner targets have so far been tested only on simulated ones).
+  - Accuracy on a real surface of known shape (v3 photos read consistently; v1's corner targets are still tested only on simulated photos).
 - **Reference:** the idea started from MakerWorld model 478612, a contour gauge copy tool. Nothing here is taken from its files.

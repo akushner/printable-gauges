@@ -25,7 +25,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 sys.argv = [sys.argv[0], str(OUT)]                # reader_test takes its scratch folder from argv
 sys.path.insert(0, str(HERE))
 import numpy as np, cv2
-import reader_test as rt, read_gauge as rg
+import reader_test as rt, read_gauge as rg, pincode
 
 ROOT = HERE.parent
 B = json.loads((ROOT / "print" / "paper" / f"{GAUGE}_board.json").read_text())
@@ -59,7 +59,15 @@ SCENARIOS = [
     ("no EXIF, 2x zoom (52 mm)", (CX, 60, 700), (CX, -20, 0), 52, None, "random", {}),
     ("with the v3 label too (both readers)", (CX, -20, 330), (CX, -20, 0), 26, 26, "random", {"surface": "label"}),
     ("with the label, from behind", (CX - SIDE, -150, 340), (CX, -10, 0), 26, 26, "random", {"surface": "label", "roll": 0.15}),
+    ("lock bar on the other way round", (CX, -20, 330), (CX, -20, 0), 26, 26, "random", {"reversed": True}),
+    ("bar reversed, upside down, no EXIF", (CX, 60, 400), (CX, -20, 0), 26, None, "random",
+     {"reversed": True, "roll": math.pi}),
+    ("real filaments: grey bar, dull bands", (CX, -20, 330), (CX, -20, 0), 26, 26, "random", {"real": True}),
 ]
+
+# the first printed G2-16 v3 as photographed: a grey lock bar (not white), a grey-blue, an orange-gold and a dull red
+# (sampled from a phone photo against the bar's top, then lifted a little for the lit top face)
+REAL_HEX = {"K": "#1d1d1d", "R": "#962c2d", "B": "#526482", "Y": "#bc8048"}
 
 
 def cover_markers(img, ids, C, tgt, f, roll):
@@ -91,7 +99,14 @@ def main():
         truth = {"random": lambda: rt.profile(L, T, seed=k + 11), "ramp": ramp,
                  "out": lambda: np.full(L, float(T)), "in": lambda: np.zeros(L)}[prof]()
         tex = rt.label_texture(GAUGE) if surface == "label" else None
-        img = rt.render(B, tex, truth, C, tgt, rt.f35(fl), "black", "white", seed=k, coded=True, surface=surface, **extra)
+        Bdraw = rg.reversed_bar(B) if extra.pop("reversed", False) else B
+        real = extra.pop("real", False)
+        hex_was = dict(pincode.HEX)
+        if real:
+            pincode.HEX.update(REAL_HEX)
+        img = rt.render(Bdraw, tex, truth, C, tgt, rt.f35(fl), "black", "grey" if real else "white", seed=k, coded=True,
+                        surface=surface, **extra)
+        pincode.HEX.update(hex_was)
         if cover:
             img = cover_markers(img, cover, C, tgt, rt.f35(fl), extra.get("roll", 0.0))
         path = OUT / f"ruler{k + 1:02d}.jpg"

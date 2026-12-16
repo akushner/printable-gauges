@@ -146,9 +146,12 @@ def curve(info, B, pin_correction=True, smooth=1, keep_untouched=False):
                 corr[i] = val[i]
         val = corr
     low = max(val[i] for i in use)                    # the furthest pin tip = the lowest point of the surface
+    # x from the scale's 0 on the lock bar as it was fitted: put on the other way round, its 0 is at the last lane
+    rev = bool(info.get("bar_reversed"))
     pts = []
-    for i in use:
-        pts.append({"lane": i + 1, "x_mm": round((i + 0.5) * pitch, 3), "y_mm": round(low - val[i], 3),
+    for i in (reversed(use) if rev else use):
+        x = (n - i - 0.5) * pitch if rev else (i + 0.5) * pitch
+        pts.append({"lane": i + 1, "x_mm": round(x, 3), "y_mm": round(low - val[i], 3),
                     "travel_mm": round(v[i], 2), "status": status[i]})
     return pts
 
@@ -298,7 +301,7 @@ def main():
         "pin_correction": None if a.no_pin_correction else f"half the pin width times the slope, at most {PIN_CAP_SLOPE * 0.9:.1f} mm",
         "smoothing_lanes": a.smooth,
         "reader": {k: info.get(k) for k in ("located_by", "markers", "camera_mm", "camera_tilt_deg", "focal", "px_per_mm",
-                                             "camera_refined_by", "camera_in_doubt") if k in info},
+                                             "camera_refined_by", "camera_in_doubt", "bar_reversed") if k in info},
         "flagged_lanes": flagged,
         "width_mm": round(pts[-1]["x_mm"] - pts[0]["x_mm"], 2),
         "height_range_mm": round(max(p["y_mm"] for p in pts), 2),
@@ -312,6 +315,8 @@ def main():
           f"{meta['height_range_mm']} mm from lowest to highest point")
     if flagged:
         print(f"lanes the reader flagged: {flagged}" + (f"; filled in from neighbours: {filled}" if filled else ""))
+    if info.get("bar_reversed"):
+        print(f"the lock bar was on the other way round: x still runs from its scale's 0, which was at lane {len(info['lanes'])}")
     if info.get("camera_in_doubt"):
         print("WARNING: the camera could not be fitted reliably; every lane is in doubt. Take the photo again.")
     print(f"wrote {name}_profile.csv, .json, .svg, .dxf{', .png' if png else ''} and {name}_fit_template.stl "

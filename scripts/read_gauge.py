@@ -60,23 +60,44 @@ FLAG_MM = 1.0               # tip and tail disagreeing by more than this: flag t
 
 
 # ---------------------------------------------------------------- photo in
-def focal35_from_exif(path):
-    """FocalLengthIn35mmFilm (EXIF 0xA405) from a JPEG, or None."""
+def exif_tags(path):
+    """The camera tags of a JPEG's EXIF that the reader uses, as numbers: FocalLengthIn35mmFilm (0xA405),
+    DigitalZoomRatio (0xA404), FocalLength (0x920A). Missing ones are left out."""
     try:
         b = path.read_bytes()
         i = b.find(b"Exif\0\0")
         if i < 0:
-            return None
+            return {}
         t = b[i + 6:]
         e = "<" if t[:2] == b"II" else ">"
         u16 = lambda o: struct.unpack(e + "H", t[o:o + 2])[0]
         u32 = lambda o: struct.unpack(e + "I", t[o:o + 4])[0]
         ifd = lambda o: {u16(o + 2 + 12 * k): o + 2 + 12 * k for k in range(u16(o))}
         exif = ifd(u32(ifd(u32(4))[0x8769] + 8))
-        v = u16(exif[0xA405] + 8) if 0xA405 in exif else 0
-        return float(v) or None
+        out = {}
+        if 0xA405 in exif:
+            out["f35"] = float(u16(exif[0xA405] + 8))
+        for tag, key in ((0xA404, "zoom"), (0x920A, "focal_mm")):
+            if tag in exif:
+                o = u32(exif[tag] + 8)
+                den = u32(o + 4)
+                if den:
+                    out[key] = u32(o) / den
+        return out
     except Exception:
+        return {}
+
+
+def focal35_from_exif(path):
+    """The lens's focal length, 35 mm equivalent, from a JPEG's EXIF, or None. A phone's digital zoom crops the
+    picture after the lens: some phones leave FocalLengthIn35mmFilm at the lens's own value and put the
+    zoom in DigitalZoomRatio beside it, so the two are multiplied. (A phone that already counts the zoom in its
+    35 mm figure writes a ratio of 1 or none.)"""
+    t = exif_tags(path)
+    if not t.get("f35"):
         return None
+    z = t.get("zoom") or 1.0
+    return t["f35"] * (z if 1.0 < z <= 20.0 else 1.0)
 
 
 def load_photo(path):
@@ -447,6 +468,8 @@ def read(photo, board_path=None, focal35=None, out_dir=None, quiet=False):
 CODE_STEP = 0.05            # value search step, mm
 CODE_MIN_MATCH = 0.75       # best match must name at least this share of the samples right
 CODE_MIN_MARGIN = 0.05      # and beat the best match more than two bands away by this share
+CODE_LOW = -1.5             # values searched from here: a pin can sit a little in front of the design's rest
+CODE_EDGE = 0.3             # samples this close to a band's ends don't count (printed bands come out narrower, edges blur)
 
 
 def label_colours(r):
@@ -455,16 +478,17 @@ def label_colours(r):
     lab = np.full(r.shape[:-1], 4, np.int8)
     lab[(rr > 0.35) & (rr > 1.8 * g) & (rr > 1.5 * b)] = 1
     lab[(b > 0.3) & (b > 1.3 * rr) & (b > 1.05 * g)] = 2
-    lab[(rr > 0.5) & (g > 0.45) & (b < 0.55 * np.minimum(rr, g))] = 3
+    lab[(rr > 0.4) & (g > 0.3) & (g > 0.45 * rr) & (b < 0.65 * np.minimum(rr, g))] = 3     # yellow to gold
     lab[r.max(-1) < 0.35] = 0
     return lab
 
 
 def read_code(photo, board_path=None, focal35=None, out_dir=None, quiet=False, S=None, r=None, open_bg=False,
-              suffix="_code"):
+              suffix="_code", write=True):
     """Read coded pins from their colour bands behind the frame. Returns (info, values).
     S, r: a straightened view and its colours relative to white, if the caller has them (v3: from the lock bar's
-    markers and its white top). open_bg: nothing known lies past the tails (no board): those samples don't count."""
+    markers and its white top). open_bg: nothing known lies past the tails (no board): those samples don't count.
+    write=False: no files; the check picture comes back in info["_check"] (v3 tries several readings, keeps one)."""
     S = S or straighten(photo, board_path, focal35)
     B, rect, ground, xa, yt = S["B"], S["rect"], S["ground"], S["xa"], S["yt"]
     L, pitch, travel, rest = B["lanes"], B["pitch"], B["travel"], B["rest"]
@@ -491,7 +515,7 @@ def read_code(photo, board_path=None, focal35=None, out_dir=None, quiet=False, S
     # what each value predicts at each sample: the band's colour, or black pin body (the tail chisel slopes
     # down, so it is left out: weight 0). Past the tail it depends on the neighbours, see pass 2.
     code = np.array(["KRBY".index(c) for c in sym], np.int8)
-    vals = np.arange(-0.5, travel + 0.5 + 1e-9, CODE_STEP)
+    vals = np.arange(CODE_LOW, travel + 0.5 + 1e-9, CODE_STEP)
     s = Ys[None, :] - (rest + vals[:, None])                     # (values, samples) pin-local position
     k = np.floor((s0 - s) / pincode.BAND).astype(int)
     exp = np.where(s > s0, 0, 4).astype(np.int8)
@@ -500,6 +524,8 @@ def read_code(photo, board_path=None, focal35=None, out_dir=None, quiet=False, S
     s_last = s0 - nb * pincode.BAND
     exp[(s <= s_last) & (s > -p["pin_l"] + p["pin_h"])] = 0     # bare body between the last band and the chisel
     chisel = (s <= -p["pin_l"] + p["pin_h"]) & (s > -p["pin_l"] - 0.5)
+    f = (s0 - s) / pincode.BAND
+    edge = (np.abs(f - np.round(f)) * pincode.BAND < CODE_EDGE) & (f > -0.5) & (f < nb + 0.5)
     beyond = s <= -p["pin_l"] - 0.5
 
     # samples the frame hides from a camera in front of its back face (the ray up to the camera enters the frame)
@@ -515,20 +541,27 @@ def read_code(photo, board_path=None, focal35=None, out_dir=None, quiet=False, S
         # A band colour counts fully; plain black and what lies past the tail count half (both are common
         # everywhere and say little on their own).
         e = np.where(beyond, 5 if tail_exp is None else tail_exp[None, :], exp)
-        w = np.where((e >= 1) & (e <= 3), 1.0, 0.5) * (~chisel & ~hidden[None, :])
+        w = np.where((e >= 1) & (e <= 3), 1.0, 0.5) * (~chisel & ~edge & ~hidden[None, :])
         if open_bg:
             w = w * ~beyond
         l = lab[n][None, :]
         hit = (e == l) | ((e == 5) & ((l == 0) | (l == 4)))
         score = (hit * w).sum(1) / np.maximum(w.sum(1), 1e-9)
         i = int(np.argmax(score))
+        # with the band ends left out, a run of values scores (nearly) the same: take its middle
+        lo, hi = i, i
+        while lo > 0 and score[lo - 1] >= score[i] - 0.005:
+            lo -= 1
+        while hi < len(score) - 1 and score[hi + 1] >= score[i] - 0.005:
+            hi += 1
+        i = (lo + hi) // 2
         far = np.abs(vals - vals[i]) > 2 * pincode.BAND
         return i, score[i], (float(score[far].max()) if far.any() else 0.0)
 
     # pass 1: past the tail, anything but a band colour; pass 2: past the tail, paper unless the ray from the camera through the
     # pin's top line meets a neighbouring pin (as placed by pass 1) on its way down to the board
     first = [decode(n, None)[0] for n in range(L)]
-    v1 = np.clip(vals[first], 0, travel)
+    v1 = vals[first]
     zs = np.linspace(0, p["pin_h"], 8)
     values, lanes = np.zeros(L), []
     for n in range(L):
@@ -544,7 +577,7 @@ def read_code(photo, board_path=None, focal35=None, out_dir=None, quiet=False, S
                 covered |= (np.abs(Q[:, 0] - (m + 0.5) * pitch) < p["pin_w"] / 2) & (Q[:, 1] < tip) & \
                            (Q[:, 1] > tip - p["pin_l"])
         i, best, second = decode(n, np.where(covered, 0, 4).astype(np.int8))
-        v = float(np.clip(vals[i], 0, travel))
+        v = float(vals[i])
         ok = best >= CODE_MIN_MATCH and best - second >= CODE_MIN_MARGIN
         values[n] = v
         seen = int(((s[i] <= s0) & (s[i] > s_last) & ~hidden).sum() / PX / pincode.BAND)
@@ -554,16 +587,11 @@ def read_code(photo, board_path=None, focal35=None, out_dir=None, quiet=False, S
 
     out_dir = pathlib.Path(out_dir) if out_dir else photo.parent
     stem = out_dir / photo.stem
-    with open(f"{stem}{suffix}.csv", "w", newline="") as fh:
-        wr = csv.DictWriter(fh, fieldnames=list(lanes[0]))
-        wr.writeheader()
-        wr.writerows(lanes)
     cam = S["cam"]
     info = {"photo": str(photo), "board": B["name"], "markers": S["ids"], "marker_fit_rms_px": round(S["rms"], 2),
             "camera_mm": [round(float(c), 1) for c in cam["C"]], "camera_tilt_deg": round(float(cam["tilt"]), 1),
             "focal": cam["focal_how"], "px_per_mm": S["px_per_mm"], "code": sym, "band_mm": pincode.BAND,
             "value": "travel in mm from rest, from the colour bands behind the frame", "lanes": lanes}
-    pathlib.Path(f"{stem}{suffix}.json").write_text(json.dumps(info, indent=1))
 
     # check picture: per lane, what the photo shows (top) over what the value read predicts (bottom)
     pal = np.array([[30, 30, 30], [46, 16, 200], [208, 127, 47], [48, 194, 242], [235, 235, 235]], np.uint8)
@@ -573,6 +601,14 @@ def read_code(photo, board_path=None, focal35=None, out_dir=None, quiet=False, S
         rows += [pal[lab[n]]] * 4 + [pal[exp[i]]] * 4 + [np.full((len(Ys), 3), 255, np.uint8)] * 2
     chk = np.stack(rows)
     chk = cv2.resize(chk, (chk.shape[1] * 2, chk.shape[0]), interpolation=cv2.INTER_NEAREST)
+    if not write:
+        info["_check"] = chk
+        return info, values
+    with open(f"{stem}{suffix}.csv", "w", newline="") as fh:
+        wr = csv.DictWriter(fh, fieldnames=list(lanes[0]))
+        wr.writeheader()
+        wr.writerows(lanes)
+    pathlib.Path(f"{stem}{suffix}.json").write_text(json.dumps(info, indent=1))
     cv2.imwrite(f"{stem}{suffix}_check.png", chk)
 
     if not quiet:
@@ -668,6 +704,15 @@ def bar_white(img, cam, B, n_bins=24):
             cw.append(np.median(top, 0))
     cx, cw = np.array(cx), np.array(cw)
     return lambda x: np.stack([np.interp(x, cx, cw[:, c]) for c in range(3)], -1)
+
+
+def reversed_bar(B):
+    """The board with its lock bar turned end for end: every marker corner turned half a turn about the frame's
+    middle (corner order kept: each marker turns with the bar)."""
+    xc, yc = B["lanes"] * B["pitch"] / 2, B["frame_box"]["y0"] / 2
+    B = dict(B)
+    B["bar_markers"] = {k: [[2 * xc - c[0], 2 * yc - c[1], c[2]] for c in cs] for k, cs in B["bar_markers"].items()}
+    return B
 
 
 def solve_camera_3d(obj, ip, shape, f35, planar_z=None):
@@ -842,78 +887,90 @@ def read_ruler(photo, focal35=None, out_dir=None, quiet=False):
             best = (path, B, nb)
     if best is None or len(best[2]) < 2:
         sys.exit(f"found targets {sorted(markers)}: need at least 2 of the lock bar's (ids 10-15 on a G8-64, 16-18 on a G2-16)")
-    bpath, B, bar_ids = best
-    paper_ids = [i for i in sorted(markers) if str(i) in B["marker_corners"]]
+    bpath, B0, bar_ids = best
+    paper_ids = [i for i in sorted(markers) if str(i) in B0["marker_corners"]]
     paper = len(paper_ids) >= 3
-    obj = [c for i in bar_ids for c in B["bar_markers"][str(i)]]
-    ip = [p for i in bar_ids for p in markers[i]]
-    if paper:
-        obj += [c + [0.0] for i in paper_ids for c in B["marker_corners"][str(i)]]
-        ip += [p for i in paper_ids for p in markers[i]]
-    cam, rms = solve_camera_3d(obj, ip, img.shape, f35, planar_z=None if paper else B["bar_top"])
-    R, _ = cv2.Rodrigues(cam["rvec"])
-    H0 = cam["K"] @ np.column_stack([R[:, 0], R[:, 1], cam["tvec"].ravel()])
-    H0 /= H0[2, 2]
     ids = bar_ids + paper_ids
 
-    def view(cam):
-        R, _ = cv2.Rodrigues(cam["rvec"])
-        H0 = cam["K"] @ np.column_stack([R[:, 0], R[:, 1], np.ravel(cam["tvec"])])
-        S = rectify(img, B, H0 / H0[2, 2], cam, rms, ids)
+    def attempt(B):
+        """Read with the lock bar as B has it. Returns (B, camera, marker fit, info, values)."""
+        obj = [c for i in bar_ids for c in B["bar_markers"][str(i)]]
+        ip = [p for i in bar_ids for p in markers[i]]
         if paper:
-            return S, None, None                   # the label's paper is the white
-        wf = bar_white(img, cam, B)
-        xs = S["xa"] + (np.arange(S["rect"].shape[1]) + 0.5) / PX
-        return S, (S["rect"].astype(np.float32) + 1) / wf(xs)[None, :, :], wf
+            obj += [c + [0.0] for i in paper_ids for c in B["marker_corners"][str(i)]]
+            ip += [p for i in paper_ids for p in markers[i]]
+        cam, rms = solve_camera_3d(obj, ip, img.shape, f35, planar_z=None if paper else B["bar_top"])
 
-    if paper:
-        S, r, wf = view(cam)
-        info, vals = read_code(photo, out_dir=out_dir, quiet=True, S=S, r=r, open_bg=False, suffix="_ruler")
-    else:
-        def solve(cam):
-            """Read, then fit the camera to the markers and the bands together, and read again: the bar's markers
-            alone leave its tilt along the pins loose. With no EXIF the focal length is fitted too, until it
-            settles (it starts from a guess of 26 mm)."""
+        def view(cam):
+            R, _ = cv2.Rodrigues(cam["rvec"])
+            H0 = cam["K"] @ np.column_stack([R[:, 0], R[:, 1], np.ravel(cam["tvec"])])
+            S = rectify(img, B, H0 / H0[2, 2], cam, rms, ids)
+            if paper:
+                return S, None, None                   # the label's paper is the white
+            wf = bar_white(img, cam, B)
+            xs = S["xa"] + (np.arange(S["rect"].shape[1]) + 0.5) / PX
+            return S, (S["rect"].astype(np.float32) + 1) / wf(xs)[None, :, :], wf
+
+        if paper:
             S, r, wf = view(cam)
-            info, vals = read_code(photo, out_dir=out_dir, quiet=True, S=S, r=r, open_bg=True, suffix="_ruler")
-            refined = None
-            for rnd in range(8 if not f35 else 2):
-                spots = band_spots(img, cam, B, vals, wf)
-                if len(spots) < 40:
-                    break
-                f_was = cam["K"][0, 0]
-                cam, rms_m, rms_s = refine_camera(cam, B, vals, spots, obj, ip, free_f=not f35, iters=30)
-                refined = (len(spots), rms_m, rms_s)
+            info, vals = read_code(photo, out_dir=out_dir, quiet=True, S=S, r=r, open_bg=False, write=False)
+        else:
+            def solve(cam):
+                """Read, then fit the camera to the markers and the bands together, and read again: the bar's markers
+                alone leave its tilt along the pins loose. With no EXIF the focal length is fitted too, until it
+                settles (it starts from a guess of 26 mm)."""
                 S, r, wf = view(cam)
-                info, vals = read_code(photo, out_dir=out_dir, quiet=True, S=S, r=r, open_bg=True, suffix="_ruler")
-                if rnd >= 1 and abs(cam["K"][0, 0] / f_was - 1) < 0.003:
-                    break
-            return cam, info, vals, refined
+                info, vals = read_code(photo, out_dir=out_dir, quiet=True, S=S, r=r, open_bg=True, write=False)
+                refined = None
+                for rnd in range(8 if not f35 else 2):
+                    spots = band_spots(img, cam, B, vals, wf)
+                    if len(spots) < 40:
+                        break
+                    f_was = cam["K"][0, 0]
+                    cam, rms_m, rms_s = refine_camera(cam, B, vals, spots, obj, ip, free_f=not f35, iters=30)
+                    refined = (len(spots), rms_m, rms_s)
+                    S, r, wf = view(cam)
+                    info, vals = read_code(photo, out_dir=out_dir, quiet=True, S=S, r=r, open_bg=True, write=False)
+                    if rnd >= 1 and abs(cam["K"][0, 0] / f_was - 1) < 0.003:
+                        break
+                return cam, info, vals, refined
 
-        # A short strip of markers seen nearly square on fits more than one camera: tilted a few degrees one way or
-        # the other and moved sideways (on a G2-16 from half a metre, 13 deg and a lane's width off at the pins).
-        # Each start is solved through; the one whose markers then fit best is kept. A wrong start ends with the
-        # bands of the next lane fitted, which the markers' corners only allow with a worse fit.
-        tries = []
-        for c0 in camera_starts(cam, obj, ip, markers, bar_ids, B):
-            res = solve(c0)
-            tries.append(res)
-        tries.sort(key=lambda t: (t[3][1] if t[3] else 1e9, t[3][2] if t[3] else 1e9))
-        cam, info, vals, refined = tries[0]
-        if refined:
-            info["camera_refined_by"] = (f"{refined[0]} band spots on the pins (markers {refined[1]:.2f} px, spots "
-                                         f"{refined[2]:.2f} px rms; best of {len(tries)} starts)")
-            # the markers fitted much worse than on their own: the camera is in doubt, so is every lane
-            if refined[1] > max(RULER_CAM_PX, RULER_CAM_RATIO * rms):
+            # A short strip of markers seen nearly square on fits more than one camera: tilted a few degrees one way or
+            # the other and moved sideways (on a G2-16 from half a metre, 13 deg and a lane's width off at the pins).
+            # Each start is solved through; the one whose markers then fit best is kept. A wrong start ends with the
+            # bands of the next lane fitted, which the markers' corners only allow with a worse fit.
+            tries = []
+            for c0 in camera_starts(cam, obj, ip, markers, bar_ids, B):
+                res = solve(c0)
+                tries.append(res)
+            tries.sort(key=lambda t: (t[3][1] if t[3] else 1e9, t[3][2] if t[3] else 1e9))
+            cam, info, vals, refined = tries[0]
+            if refined:
+                info["camera_refined_by"] = (f"{refined[0]} band spots on the pins (markers {refined[1]:.2f} px, spots "
+                                             f"{refined[2]:.2f} px rms; best of {len(tries)} starts)")
+                # the markers fitted much worse than on their own: the camera is in doubt, so is every lane
+                if refined[1] > max(RULER_CAM_PX, RULER_CAM_RATIO * rms):
+                    info["camera_in_doubt"] = True
+                    for d in info["lanes"]:
+                        d["check"] = "CAMERA"
+            else:
                 info["camera_in_doubt"] = True
                 for d in info["lanes"]:
                     d["check"] = "CAMERA"
-        else:
-            info["camera_in_doubt"] = True
-            for d in info["lanes"]:
-                d["check"] = "CAMERA"
+        return B, cam, rms, info, vals
+
+    # The lock bar fits the frame either way round (its outline, tongue and bolt holes are symmetric), and its
+    # markers then say the pins run the other way. Both are read; with the label in the photo too its targets
+    # settle it (the wrong way round fits them badly), else the way whose colour bands match best.
+    tries = [attempt(B0), attempt(reversed_bar(B0))]
+    if paper:
+        pick = min(tries, key=lambda t: t[2])
+    else:
+        pick = max(tries, key=lambda t: np.median([d["match"] for d in t[3]["lanes"]]))
+    B, cam, rms, info, vals = pick
+    info["bar_reversed"] = pick is tries[1]
     info["located_by"] = "lock bar markers" + (" and the label's targets" if paper else " only (no label)")
-    info["colour_reference"] = "the label's paper" if paper else "the lock bar's white top"
+    info["colour_reference"] = "the label's paper" if paper else "the lock bar's top"
     grid = None
     if paper:
         g_info, tip, tail = read(photo, bpath, focal35, out_dir, quiet=True)
@@ -926,18 +983,21 @@ def read_ruler(photo, focal35=None, out_dir=None, quiet=False):
                 d["check"] = "DISAGREE"
     out_dir = pathlib.Path(out_dir) if out_dir else photo.parent
     stem = out_dir / photo.stem
+    cv2.imwrite(f"{stem}_ruler_check.png", info.pop("_check"))
     pathlib.Path(f"{stem}_ruler.json").write_text(json.dumps(info, indent=1))
     with open(f"{stem}_ruler.csv", "w", newline="") as fh:
         wr = csv.DictWriter(fh, fieldnames=list(info["lanes"][0]))
         wr.writeheader()
         wr.writerows(info["lanes"])
     if not quiet:
-        print(f"{photo.name}: {B['name']}, located by {info['located_by']} (fit {rms:.2f} px), {S['px_per_mm']} px/mm, "
+        print(f"{photo.name}: {B['name']}, located by {info['located_by']} (fit {rms:.2f} px), {info['px_per_mm']} px/mm, "
               f"camera {cam['C'][2]:.0f} mm up, {cam['tilt']:.1f} deg; colours against {info['colour_reference']}")
         print("lane  value  match  bands" + ("   grid" if paper else ""))
         for d in info["lanes"]:
             print(f"{d['lane']:4} {d['value']:6.2f}  {d['match']:.2f}  {d['bands_seen']:4}" +
                   (f"  {d['grid']:6.2f}" if paper else "") + ("" if d["check"] == "ok" else f"   {d['check'].lower()}"))
+        if info["bar_reversed"]:
+            print(f"the lock bar is on the other way round (its scale's 0 is at lane {B['lanes']}); read that way")
         nflag = sum(d["check"] != "ok" for d in info["lanes"])
         print(f"{nflag} of {B['lanes']} lanes flagged; wrote {stem.name}_ruler.csv, .json, _ruler_check.png")
     return info, vals, grid

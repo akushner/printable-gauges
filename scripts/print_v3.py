@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bambu Studio project for a v3 ("Ruler") gauge's multi-colour parts: the coded pins and the marked lock bar.
+"""Bambu Studio project for a v3 ("Ruler") gauge: the coded pins, the marked lock bar and the frame.
 
   python3 print_v3.py                 G2-16 v3: 16 pins + 2 spare, and its lock bar   -> print/g2-16-v3-A1.3mf
   python3 print_v3.py --lanes 64      G8-64 v3: 64 pins + 4 spare (several plates), and its lock bar
@@ -11,10 +11,12 @@ printable-steam-engines', kept the same: see the README), which lays out one-col
 multi-colour objects itself: each pin and the bar is one object whose bodies are parts, each with its filament.
 From plates.py it uses: Bambu, Bed, project_settings, plate_origin, clock, and MODEL, RELS, REL, TYPES.
 
-The frame, keeper rod, bolts and board are the same as v1's (same files), so a G2-16 already built only needs
-these parts. Colours share a plate here (the user's choice for these specialised parts): a pin prints on its
+The frame is v1's (same file; it has a plate of its own here, so the project prints a whole v3: add the keeper
+rod, bolts, washers, wingnuts and rubber strip). A gauge already built only needs the pins and the bar. No board
+or label is needed. Colours share a plate here (the user's choice for these specialised parts): a pin prints on its
 side, so its bands are a few colour changes in each of its nine layers; the bar prints top down, so its markers
-are its first three layers. Plates: pins (black, red, blue, yellow), then the bar (white, black). The A1's AMS
+are its first three layers. Plates: pins (black, red, blue, yellow), then the bar (white, black), then the frame
+(white, or any one colour). The A1's AMS
 holds four spools: load black in place of white for the pins, and white back for the bar.
 
 Nothing is written unless Bambu Studio slices every plate, finds every object on it, and every filament a plate
@@ -35,10 +37,21 @@ FIL = [
     ("Gold silk", "#e8c34a", "Generic PLA Silk @BBL A1"),     # code: yellow
     ("White", "#e6e6e6", "Bambu PLA Basic @BBL A1"),          # the bar
 ]
+# --petg: the user's PETG spools (2026-12-16) for a trial: no PETG blue or yellow on hand, so teal stands in for blue
+# and gold for yellow until a test pin's photo shows the reader tells them apart (PLA bands in a PETG body would not
+# stick: the two barely bond). Pins only: the bar and frame come from the PLA project.
+FIL_PETG = [
+    ("Black", "#1d1d1d", "Generic PETG @BBL A1"),             # pin bodies
+    ("Red", "#c8102e", "Generic PETG @BBL A1"),               # code: red
+    ("Teal", "#00808a", "Generic PETG @BBL A1"),              # code: blue (stand-in)
+    ("Gold", "#d9a830", "Generic PETG @BBL A1"),              # code: yellow (stand-in)
+]
 PIN_PARTS = [("black", 0), ("red", 1), ("blue", 2), ("yellow", 3)]
 BAR_PARTS = [("white", 4), ("black", 0)]
 PIN_SET = {"sparse_infill_density": "100%"}                  # 1.8 mm thick: solid anyway
 BAR_SET = {"wall_loops": "4", "sparse_infill_density": "40%"}
+FRAME_SET = {"wall_loops": "3", "sparse_infill_density": "15%"}   # as the v1 projects print it
+FRAME_FIL = 4                                                  # White (any one colour will do)
 MARGIN, GAP, TOWER = 4.0, 4.0, 60.0
 
 
@@ -198,11 +211,21 @@ def main():
     ap.add_argument("--lanes", type=int, default=16)
     ap.add_argument("--spares", type=int, help="spare pins (default 2 for a G2-16, 4 for a G8-64)")
     ap.add_argument("--keep", action="store_true", help="keep the working folder")
+    ap.add_argument("--petg", action="store_true", help="pins only, in the PETG trial colours -> print/petg-trial/")
+    ap.add_argument("--test", type=int, metavar="N", help="with --petg: just N pins on one plate, to photograph first")
     a = ap.parse_args()
+    global FIL
+    if a.test and not a.petg:
+        ap.error("--test goes with --petg")
+    if a.petg:
+        FIL = FIL_PETG
     prefix = f"g{a.lanes // 8}-{a.lanes}-v3"
     spares = a.spares if a.spares is not None else (2 if a.lanes <= 16 else 4)
     pins = "g8-64-v3"                              # every gauge size uses the same pins
-    need = [STL / f"{pins}_pin_coded_{c}.stl" for c, _ in PIN_PARTS] + [STL / f"{prefix}_bar_{c}.stl" for c, _ in BAR_PARTS]
+    base = f"g{a.lanes // 8}-{a.lanes}"                 # the frame is v1's (generate.py --lanes N)
+    need = [STL / f"{pins}_pin_coded_{c}.stl" for c, _ in PIN_PARTS]
+    if not a.petg:
+        need += [STL / f"{prefix}_bar_{c}.stl" for c, _ in BAR_PARTS] + [STL / f"{base}_frame.stl"]
     missing = [p.name for p in need if not p.exists()]
     if missing:
         sys.exit(f"missing {', '.join(missing)}: run generate.py --v3 (pins) and generate.py --v3 --lanes N bar")
@@ -217,16 +240,21 @@ def main():
     cy = bd - MARGIN - TOWER if back else MARGIN
     corner = (cx, cy, cx + TOWER, cy + TOWER)
 
-    n_pins = a.lanes + spares
+    n_pins = a.test or a.lanes + spares
     pins = [Obj(f"Pin {i + 1}", [(STL / f"{pins}_pin_coded_{c}.stl", f) for c, f in PIN_PARTS], pin_turn, PIN_SET)
             for i in range(n_pins)]
-    bar = Obj("Lock bar", [(STL / f"{prefix}_bar_{c}.stl", f) for c, f in BAR_PARTS], bar_turn, BAR_SET)
-    plates = layout(pins, bw, bd, corner) + layout([bar], bw, bd, corner)
+    plates = layout(pins, bw, bd, corner)
+    if not a.petg:
+        bar = Obj("Lock bar", [(STL / f"{prefix}_bar_{c}.stl", f) for c, f in BAR_PARTS], bar_turn, BAR_SET)
+        frame = Obj("Frame", [(STL / f"{base}_frame.stl", FRAME_FIL)], lambda p: p, FRAME_SET)   # STL already bottom down
+        plates += layout([bar], bw, bd, corner) + layout([frame], bw, bd, corner)
     names = [f[0] for f in FIL]
     bed = P.Bed(bw, bd, float(machine["printable_height"]), int(MARGIN), [])
 
     work = tempfile.mkdtemp(prefix="print_v3-")
     out = ROOT / "print" / f"{prefix}-A1.3mf"
+    if a.petg:
+        out = ROOT / "print" / "petg-trial" / (f"v3-test-pins-petg-A1.3mf" if a.test else f"{prefix}-pins-petg-A1.3mf")
     try:
         settings = P.project_settings(bambu, work, machine, process, FIL)
         if model.get("default_bed_type"):
@@ -234,7 +262,9 @@ def main():
         settings["enable_prime_tower"] = "1"
         settings["wipe_tower_x"] = ["%g" % (corner[0] + 10)] * len(plates)
         settings["wipe_tower_y"] = ["%g" % (corner[1] + 12)] * len(plates)
-        title = f"{prefix.upper()} coded pins and marked lock bar for the {model['name']}"
+        title = f"{prefix.upper()} coded pins, marked lock bar and frame for the {model['name']}"
+        if a.petg:
+            title = f"{'Test' if a.test else prefix.upper()} coded pins in PETG (trial colours) for the {model['name']}"
         write_3mf(P, os.path.join(work, "draft.3mf"), title, plates, names, bed, settings, settings["version"])
         bambu.run(work, "--arrange", "0", "--export-3mf", "project.3mf", "draft.3mf")
         answer = bambu.run(work, "--arrange", "0", "--slice", "0", "project.3mf")

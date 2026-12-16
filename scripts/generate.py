@@ -90,6 +90,13 @@ P = {
     "tick_4":     ("2.5 mm", "mm", "tick length: 1/4 in"),
     "num_h":      ("3.5 mm", "mm", "scale number height (Arial Rounded Bold: strokes ~0.65 mm)"),
     "crown":      ("1 mm", "mm", "lock bar underside bows down this much at the middle"),
+    # key: the bar fits the frame only one way round (scale's 0 over lane 1): a peg under the 0 end, a hole in that
+    # end's channel only. Turned the other way the peg meets solid floor and the bar stands 2 mm proud.
+    "key_d":      ("3 mm", "mm", "key peg diameter under the lock bar"),
+    "key_len":    ("squash + 2 mm", "mm", "key peg length below the tongue"),
+    "key_x":      ("-(ear / 2 - bolt_clear / 2) / 2", "mm", "key centre: between the 0 end's bolt hole and the window"),
+    "key_y":      ("-frame_d / 2 + 4.5 mm", "mm", "key centre: off the middle line, clear of the keeper rod's hole"),
+    "key_hole":   ("3.4 mm", "mm", "key hole in the frame (in a frame printed before: drill 1/8 in)"),
     "bar_len":    ("active + 2 * ear - 1 mm", "mm", "lock bar length"),
     "margin_x":   ("23.4 mm", "mm", "board beyond the active width, each side"),
     "board_front": ("rest + travel + 16 mm", "mm", "board from the datum to its front edge"),
@@ -296,6 +303,8 @@ def frame_cmds(v):
         C("solid.extrude", name="Rod hole", operation="cut", targets=["Frame"], sketch="Rod hole outline",
           distance="active + 2 * ear + 2 mm"),
     ]
+    cmds.append(C("solid.cylinder", name="Key hole", operation="cut", targets=["Frame"], diameter="key_hole",
+                  height="key_len - squash + 2 mm", base=["key_x", "key_y", "pin_h + tpu - key_len - 1 mm"]))
     # outer corners of the ears, vertical edges
     zc = (-v["floor_t"] + v["frame_top"]) / 2
     xl, xr = -v["ear"], v["active"] + v["ear"]
@@ -320,12 +329,13 @@ def frame_volume(v):
                 + math.pi * (v["bolt_clear"] / 2) ** 2 * hole_len)
     vol -= 4 * 4 * (1 - math.pi / 4) * H                                   # r = 2 fillets
     vol -= 2 * ((v["head_d"] - 0.4) * v["neck_sq"] - v["neck_sq"] ** 2) * v["layer"]   # bridging slots
+    vol -= math.pi * (v["key_hole"] / 2) ** 2 * (v["key_len"] - v["squash"] + 1)       # key hole
     return vol
 
 def frame():
     cmds = params_cmds(deps("active", "pin_h", "pin_gap", "frame_top", "win_w", "rib_drop", "ear", "tpu", "squash",
                             "bolt_clear", "neck_sq", "neck_d", "head_d", "head_h", "layer", "floor_t", "slot_w", "frame_d",
-                            "rod_z", "rod_hole"))
+                            "rod_z", "rod_hole", "key_len", "key_x", "key_y", "key_hole"))
     cmds += frame_cmds(V)
     cmds.append(C("body.print_face", body="Frame", point=[V["active"] / 2, -1, -V["floor_t"]]))
     return cmds, frame_volume(V) - rod_hole_volume(V), "Frame"
@@ -444,6 +454,9 @@ def bar_cmds(v, numbers=True):
           height="web_h + bar_t + crown + 2 mm", base=["-ear / 2", "-frame_d / 2", "pin_h + tpu - crown - 1 mm"]),
         C("solid.mirror", name="Right bar bolt hole", features=["Bar bolt hole"],
           plane={"origin": ["active / 2", 0, 0], "normal": [1, 0, 0]}),
+        # the key: a peg down from the tongue at the scale's 0 end (it prints pointing up: the bar prints top down)
+        C("solid.cylinder", name="Key peg", operation="join", targets=["Lock bar"], diameter="key_d",
+          height="key_len + 1 mm", base=["key_x", "key_y", "pin_h + tpu - key_len"]),
     ]
     return cmds
 
@@ -537,7 +550,9 @@ def bar_extra(v):
         seg = R * R * math.acos((R - s) / R) - (R - s) * math.sqrt(2 * R * s - s * s)
         x = (-v["ear"] / 2) - (v["active"] / 2)
         t = max(0.0, math.sqrt(R * R - x * x) - (R - s))             # crown thickness at the bolt
-    return seg * v["bar_w"] - 2 * math.pi * (v["bolt_clear"] / 2) ** 2 * (v["web_h"] + v["bar_t"] + t) - tick_volume(v)
+    key = math.pi * (v["key_d"] / 2) ** 2 * v["key_len"]              # the key peg (the crown over it is < 0.2 mm)
+    return (seg * v["bar_w"] - 2 * math.pi * (v["bolt_clear"] / 2) ** 2 * (v["web_h"] + v["bar_t"] + t) - tick_volume(v)
+            + key)
 
 def bar_volume(v):
     """The plain T with its rounded corners, before the scale, crown and bolt holes."""
@@ -547,7 +562,7 @@ def bar_volume(v):
 
 def bar():
     cmds = params_cmds(deps("active", "frame_d", "pin_h", "tpu", "ear", "bar_w", "web_h", "bar_t", "crown", "bar_len",
-                            "bolt_clear", "tick_w", "tick_d", "tick_1", "tick_2", "tick_4", "num_h",
+                            "bolt_clear", "squash", "key_d", "key_len", "key_x", "key_y", "tick_w", "tick_d", "tick_1", "tick_2", "tick_4", "num_h",
                             *(("bar_mark", "bar_inlay", "bar_marks", "bar_mark_x0", "bar_mark_x1") if V3 else ())))
     cmds += bar_cmds(V)
     if V3:

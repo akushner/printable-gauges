@@ -4,4 +4,4 @@ Bambu Lab A1 0.4 nozzle, bed 256 x 256 mm, 0.20mm Standard @BBL A1, one filament
 2   Light grey   36%   1h39     68 g  board frame
 3   Red           2%   0h11      3 g  pin_red pin_red (2)
 4   Blue          2%   0h11      3 g  pin_blue pin_blue (2)
-    all 4              3h03    101 g  
+    all 4              3h04    102 g  

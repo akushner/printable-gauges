@@ -153,8 +153,13 @@ def render(B, tex, vals, C, target, f, main, bar, light=(0.4, -0.5, 1.0), shadow
     if "bar_markers" in B:                         # v3: black marker cells inlaid in the bar top (a hair proud, for the z-buffer)
         zt = B["bar_top"]
         for mid, cs in B["bar_markers"].items():
-            x0, yt = cs[0][0], cs[0][1]
-            for a0, b0, a1, b1 in pincode.bar_marker_cells(int(mid), x0, yt):
+            cs = np.asarray(cs)
+            x0, yt = cs[:, 0].min(), cs[:, 1].max()
+            cells = pincode.bar_marker_cells(int(mid), x0, yt)
+            if cs[0][0] > cs[2][0]:               # the bar turned end for end: each marker half a turn about its middle
+                mx, my = cs[:, 0].mean(), cs[:, 1].mean()
+                cells = [(2 * mx - a1, 2 * my - b1, 2 * mx - a0, 2 * my - b0) for a0, b0, a1, b1 in cells]
+            for a0, b0, a1, b1 in cells:
                 prof = [(b0, zt), (b1, zt), (b1, zt + 0.02), (b0, zt + 0.02)]
                 solids.append((np.array([(x, y, z) for x in (a0, a1) for y, z in prof]), (28, 28, 28)))
     for n, v in enumerate(vals):

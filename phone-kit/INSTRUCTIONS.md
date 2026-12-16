@@ -47,7 +47,7 @@ install packages, `pip install opencv-contrib-python-headless`. It must end with
   cloud drive), then attach it as a file.
 - **focal35** is the lens's focal length from the EXIF. If it says `None`, it still works (v3 estimates it; v1
   assumes a normal phone lens, 26 mm), but ask whether they zoomed. If they know the 35 mm-equivalent focal length,
-  pass `--focal35 MM`.
+  pass `--focal35 MM`. (Digital zoom is already counted: a phone that writes 24 mm and a zoom ratio of 2 gives 48.)
 - **HEIC** (iPhone default) may not open in your sandbox. Ask for a JPEG: Settings > Camera > Formats > Most
   Compatible, or export the photo as JPEG.
 
@@ -143,6 +143,7 @@ with one entry per pin (use `"check": "flagged"` for pins you cannot see), then
 |---|---|
 | `need at least 3 of a label's four` / `need at least 2 of the lock bar's` | the targets are not in the photo, too small or blurred: ask for a photo with the whole label (v1) or the whole lock bar (v3) in view, from about 30 to 40 cm, straight down |
 | `the camera could not be fitted reliably` | ask for another photo, closer and more square on |
-| many lanes flagged | glare, shadow, or pins hidden behind the lock bar: soft even light, no flash, camera more overhead |
+| many lanes flagged | glare, shadow, or pins hidden behind the lock bar: soft even light, no flash, camera more overhead. Not too close: from closer than about 20 cm some phones switch to their ultrawide lens; stand back 25 to 35 cm and zoom 2x instead |
+| `the lock bar is on the other way round` | nothing to do: it read the gauge that way. x still runs from the 0 they see on the scale |
 | `no pin touched anything` | the gauge was not pressed on and locked, or the photo is of an empty gauge |
 | `is HEIC` | ask for a JPEG (see step 2) |

@@ -5,5 +5,5 @@ Bambu Lab A1 0.4 nozzle, bed 256 x 256 mm, 0.20mm Standard @BBL A1, one filament
 3   Red silk            10%   0h32     10 g  pin_red pin_red (2) pin_red (3) pin_red (4) pin_red (5) pin_red (6) pin_red (7) pin_red (8)
 4   Blue PLA+           10%   0h26     10 g  pin_blue pin_blue (2) pin_blue (3) pin_blue (4) pin_blue (5) pin_blue (6) pin_blue (7) pin_blue (8)
 5   White, 1 of 2       83%   2h28    130 g  board
-6   White, 2 of 2       20%   2h30     80 g  frame bar
-    all 6                     8h48    289 g  
+6   White, 2 of 2       20%   2h32     80 g  frame bar
+    all 6                     8h49    289 g  

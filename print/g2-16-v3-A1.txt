@@ -1,3 +1,4 @@
 plate 1: Pins (Black, Red silk, Blue PLA+, Gold silk): 18 objects, 2h49, 38 g  (Black 26.8 g, Red silk 4.1 g, Blue PLA+ 4.2 g, Gold silk 3.2 g)
-plate 2: Lock bar (Black, White): 1 objects, 0h38, 15 g  (Black 0.6 g, White 14.0 g)
-all 2 plates: 3h27, 53 g (plastic includes purge and prime tower)
+plate 2: Lock bar (Black, White): 1 objects, 0h39, 15 g  (Black 0.6 g, White 14.0 g)
+plate 3: Frame (White): 1 objects, 0h39, 16 g  (White 16.2 g)
+all 3 plates: 4h08, 69 g (plastic includes purge and prime tower)
