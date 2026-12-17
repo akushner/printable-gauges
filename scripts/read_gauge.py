@@ -417,6 +417,7 @@ def read(photo, board_path=None, focal35=None, out_dir=None, quiet=False):
 
     # outputs
     out_dir = pathlib.Path(out_dir) if out_dir else photo.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
     stem = out_dir / photo.stem
     lanes = []
     for n in range(L):
@@ -586,6 +587,7 @@ def read_code(photo, board_path=None, focal35=None, out_dir=None, quiet=False, S
                       "check": "ok" if ok else "WEAK"})
 
     out_dir = pathlib.Path(out_dir) if out_dir else photo.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
     stem = out_dir / photo.stem
     cam = S["cam"]
     info = {"photo": str(photo), "board": B["name"], "markers": S["ids"], "marker_fit_rms_px": round(S["rms"], 2),
@@ -961,12 +963,13 @@ def read_ruler(photo, focal35=None, out_dir=None, quiet=False):
 
     # The lock bar fits the frame either way round (its outline, tongue and bolt holes are symmetric), and its
     # markers then say the pins run the other way. Both are read; with the label in the photo too its targets
-    # settle it (the wrong way round fits them badly), else the way whose colour bands match best.
+    # settle it (the wrong way round fits them badly), else the way whose camera holds and whose colour bands match
+    # best, summed over the lanes (a half-filled gauge has many empty lanes, which says nothing either way).
     tries = [attempt(B0), attempt(reversed_bar(B0))]
     if paper:
         pick = min(tries, key=lambda t: t[2])
     else:
-        pick = max(tries, key=lambda t: np.median([d["match"] for d in t[3]["lanes"]]))
+        pick = max(tries, key=lambda t: (not t[3].get("camera_in_doubt"), sum(d["match"] for d in t[3]["lanes"])))
     B, cam, rms, info, vals = pick
     info["bar_reversed"] = pick is tries[1]
     info["located_by"] = "lock bar markers" + (" and the label's targets" if paper else " only (no label)")
@@ -982,6 +985,7 @@ def read_ruler(photo, focal35=None, out_dir=None, quiet=False):
             if not d["agree"]:
                 d["check"] = "DISAGREE"
     out_dir = pathlib.Path(out_dir) if out_dir else photo.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
     stem = out_dir / photo.stem
     cv2.imwrite(f"{stem}_ruler_check.png", info.pop("_check"))
     pathlib.Path(f"{stem}_ruler.json").write_text(json.dumps(info, indent=1))

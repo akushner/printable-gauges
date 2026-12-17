@@ -115,9 +115,10 @@ def table_texture(seed=0):
 
 
 def render(B, tex, vals, C, target, f, main, bar, light=(0.4, -0.5, 1.0), shadow=0.35, falloff=0.35,
-           blur=1.0, noise=4, jpeg=85, roll=0.0, seed=0, coded=False, surface="label"):
+           blur=1.0, noise=4, jpeg=85, roll=0.0, seed=0, coded=False, surface="label", pins=None):
     """surface: "label" (the board with its paper label), "board" (the bare printed board) or "table" (no
-    board: the gauge on a wooden table). A board json with bar_markers (v3) gets them drawn on the lock bar."""
+    board: the gauge on a wooden table). A board json with bar_markers (v3) gets them drawn on the lock bar.
+    pins: draw only the first this many pins (a gauge being filled); None draws them all."""
     rng = np.random.default_rng(seed)
     R, t = look_at(np.asarray(C, float), target)
     if roll:
@@ -163,6 +164,8 @@ def render(B, tex, vals, C, target, f, main, bar, light=(0.4, -0.5, 1.0), shadow
                 prof = [(b0, zt), (b1, zt), (b1, zt + 0.02), (b0, zt + 0.02)]
                 solids.append((np.array([(x, y, z) for x in (a0, a1) for y, z in prof]), (28, 28, 28)))
     for n, v in enumerate(vals):
+        if pins is not None and n >= pins:
+            break
         if coded:                                 # coded pins: all black, inlaid colour bands (no marker pins)
             solids += coded_pin(B, n, v, COL["black"], fb["y0"])
             continue

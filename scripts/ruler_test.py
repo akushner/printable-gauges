@@ -38,6 +38,8 @@ def ramp():
     return np.round(np.linspace(1.0, T - 1.0, L), 2)
 
 
+FEW = max(5, L // 6)                              # pins in a gauge still being filled (from lane 1)
+
 # (name, camera, look-at, focal 35 mm eq. of the lens, focal the reader is told (None: no EXIF), profile, extra)
 SCENARIOS = [
     ("straight down, table", (CX, -20, 330), (CX, -20, 0), 26, 26, "random", {}),
@@ -63,6 +65,9 @@ SCENARIOS = [
     ("bar reversed, upside down, no EXIF", (CX, 60, 400), (CX, -20, 0), 26, None, "random",
      {"reversed": True, "roll": math.pi}),
     ("real filaments: grey bar, dull bands", (CX, -20, 330), (CX, -20, 0), 26, 26, "random", {"real": True}),
+    ("only the first few pins fitted", (CX, -20, 330), (CX, -20, 0), 26, 26, "random", {"pins": FEW}),
+    ("first few pins, bar reversed, no EXIF", (CX, 60, 400), (CX, -20, 0), 26, None, "random",
+     {"pins": FEW, "reversed": True}),
 ]
 
 # the first printed G2-16 v3 as photographed: a grey lock bar (not white), a grey-blue, an orange-gold and a dull red
@@ -119,6 +124,13 @@ def main():
             continue
         e = vals - truth
         flag = np.array([d["check"] != "ok" for d in info["lanes"]])
+        if "pins" in extra:                       # empty lanes must be flagged; the rest is scored on the fitted pins
+            n_p = extra["pins"]
+            empty_ok = bool(flag[n_p:].all())
+            e, flag = e[:n_p], flag[:n_p]
+            if not empty_ok:
+                silent_total += 1
+                print(f"     {int((~np.array([d['check'] != 'ok' for d in info['lanes']])[n_p:]).sum())} empty lanes not flagged")
         silent = int(((np.abs(e) > 1) & ~flag).sum())
         silent_total += silent
         ok = ~flag
